@@ -16,6 +16,7 @@ import { operationsRoutes } from "./modules/operations/operations.routes.js";
 import { dashboardRoutes } from "./modules/dashboard/dashboard.routes.js";
 import { demoRoutes } from "./modules/demo/demo.routes.js";
 import { configRoutes } from "./modules/config/config.routes.js";
+import { userRoutes } from "./modules/users/users.routes.js";
 import { sendSuccess } from "./utils/apiResponse.js";
 
 export function createApp() {
@@ -63,6 +64,7 @@ export function createApp() {
   app.use("/api/v1/dashboard", dashboardRoutes);
   app.use("/api/v1/demo", demoRoutes);
   app.use("/api/v1/config", configRoutes);
+  app.use("/api/v1/users", userRoutes);
   app.use("/api/v1", operationsRoutes);
   app.use(notFound);
   app.use(errorHandler);

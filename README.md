@@ -15,13 +15,13 @@ npm install
 npm run dev
 ```
 
-The API listens on `PORT`, default `4000`. Start MongoDB before the API. Each startup upserts the demo users and creates affiliate `DEMO1001` when that affiliate is missing. It does not create sample orders. `npm run seed` adds those orders. The dashboard and mobile app start after the API.
+The API listens on `PORT`, default `4000`. Start MongoDB before the API. Each startup upserts the admin from `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD`. A restart sets that admin password again. Other accounts are created by that admin in the dashboard. `npm run seed` still adds the local demo staff, affiliate `DEMO1001`, and sample orders. The dashboard and mobile app start after the API.
 
 `GET /health` returns `{ "data": { "status": "ok" } }`.
 
 ## Demo accounts
 
-Starting the API creates these users. The password is the `SEED_PASSWORD` value, which is `DemoPass123!` in `.env.example`. A restart sets that password again.
+`npm run seed` creates these local demo users. The password is the `SEED_PASSWORD` value, which is `DemoPass123!` in `.env.example`. The admin who can sign in before that seed is the `ADMIN_EMAIL` account.
 
 | Email | Role |
 | --- | --- |

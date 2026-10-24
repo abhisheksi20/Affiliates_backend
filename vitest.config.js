@@ -32,6 +32,9 @@ export default defineConfig({
       LOG_LEVEL: 'silent',
       TRUST_PROXY: 'false',
       SEED_PASSWORD: 'DemoPass123!',
+      ADMIN_NAME: 'Admin',
+      ADMIN_EMAIL: 'admin@example.com',
+      ADMIN_PASSWORD: 'AdminPass123!',
     },
   },
 });

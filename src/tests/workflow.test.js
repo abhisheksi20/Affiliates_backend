@@ -296,6 +296,53 @@ describe("affiliate commission payout workflow", () => {
     expect(paid.body.data.totalAmountMinor).toBe(10000);
   });
 
+  it("lets only an admin create a user and returns the password once", async () => {
+    const adminToken = await staffToken("ADMIN", "admin-create@example.com");
+    const managerToken = await staffToken(
+      "AFFILIATE_MANAGER",
+      "manager-create@example.com",
+    );
+    const payload = {
+      name: "New Finance",
+      email: "new.finance@example.com",
+      password: "FinancePass1",
+      role: "FINANCE",
+    };
+    const denied = await request(app)
+      .post("/api/v1/users")
+      .set("Authorization", `Bearer ${managerToken}`)
+      .send(payload);
+    expect(denied.status).toBe(403);
+
+    const created = await request(app)
+      .post("/api/v1/users")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send(payload);
+    expect(created.status).toBe(201);
+    expect(created.body.data.user.role).toBe("FINANCE");
+    expect(created.body.data.password).toBe("FinancePass1");
+    expect(created.body.data.affiliate).toBeNull();
+
+    const duplicate = await request(app)
+      .post("/api/v1/users")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send(payload);
+    expect(duplicate.status).toBe(409);
+
+    const affiliate = await request(app)
+      .post("/api/v1/users")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({
+        name: "New Affiliate",
+        email: "new.affiliate@example.com",
+        password: "AffiliatePass1",
+        role: "AFFILIATE",
+        payoutLabel: "new@upi",
+      });
+    expect(affiliate.status).toBe(201);
+    expect(affiliate.body.data.affiliate.referralCode).toHaveLength(8);
+  });
+
   it("rejects profile fields that an affiliate must not change", async () => {
     const affiliate = await registerAffiliate("profile@example.com");
     const response = await request(app)

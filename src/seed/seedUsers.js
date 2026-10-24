@@ -47,3 +47,22 @@ export async function seedUsers() {
   );
   return { manager, finance, admin, affiliateUser, affiliate };
 }
+
+export async function ensureAdmin() {
+  const passwordHash = await bcrypt.hash(
+    config.admin.password,
+    config.bcryptRounds,
+  );
+  await User.findOneAndUpdate(
+    { email: config.admin.email },
+    {
+      name: config.admin.name,
+      email: config.admin.email,
+      role: "ADMIN",
+      passwordHash,
+      status: "ACTIVE",
+    },
+    { upsert: true, returnDocument: "after", setDefaultsOnInsert: true },
+  );
+  logger.info({ email: config.admin.email }, "Admin account ready");
+}

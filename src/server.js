@@ -1,14 +1,14 @@
 import { createApp } from "./app.js";
 import { config } from "./config/env.js";
 import { connectDatabase, disconnectDatabase } from "./config/database.js";
-import { seedUsers } from "./seed/seedUsers.js";
+import { ensureAdmin } from "./seed/seedUsers.js";
 import { logger } from "./utils/logger.js";
 
 const app = createApp();
 let server;
 
 connectDatabase()
-  .then(() => seedUsers())
+  .then(() => ensureAdmin())
   .then(() => {
     server = app.listen(config.port, () => {
       logger.info({ port: config.port }, "API listening");

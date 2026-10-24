@@ -33,6 +33,9 @@ const envSchema = z.object({
   LOG_LEVEL: z.string().default("info"),
   TRUST_PROXY: z.enum(["true", "false"]).default("false"),
   SEED_PASSWORD: z.string().min(8).optional(),
+  ADMIN_NAME: z.string().trim().min(2).max(80).default("Admin"),
+  ADMIN_EMAIL: z.string().trim().email().max(254),
+  ADMIN_PASSWORD: z.string().min(8).max(72),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -80,4 +83,9 @@ export const config = {
   logLevel: env.LOG_LEVEL,
   trustProxy: env.TRUST_PROXY === "true",
   seedPassword: env.SEED_PASSWORD,
+  admin: {
+    name: env.ADMIN_NAME,
+    email: env.ADMIN_EMAIL.toLowerCase(),
+    password: env.ADMIN_PASSWORD,
+  },
 };

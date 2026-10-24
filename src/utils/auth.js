@@ -13,6 +13,32 @@ import {
 
 const INVALID_LOGIN = "Email or password is incorrect";
 
+export async function createUserAccount({
+  name,
+  email,
+  password,
+  role,
+  payoutLabel,
+}) {
+  const existing = await User.findOne({ email });
+  if (existing) {
+    throw new ConflictError("Email already exists");
+  }
+
+  const passwordHash = await bcrypt.hash(password, config.bcryptRounds);
+  const user = await User.create({
+    name,
+    email,
+    passwordHash,
+    role,
+  });
+  const affiliate =
+    role === "AFFILIATE"
+      ? await createAffiliateWithUniqueCode(user, payoutLabel)
+      : null;
+  return { user, affiliate };
+}
+
 export async function registerAffiliate({
   name,
   email,
