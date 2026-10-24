@@ -1,0 +1,37 @@
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({
+  test: {
+    environment: 'node',
+    fileParallelism: false,
+    hookTimeout: 120000,
+    testTimeout: 30000,
+    env: {
+      NODE_ENV: 'test',
+      PORT: '4001',
+      MONGODB_URI: 'mongodb://127.0.0.1:27017/affiliate-test',
+      JWT_ACCESS_SECRET: 'test-access-secret-minimum-32-characters',
+      JWT_REFRESH_SECRET: 'test-refresh-secret-minimum-32-characters',
+      JWT_ACCESS_TTL: '15m',
+      JWT_REFRESH_TTL: '7d',
+      JWT_ISSUER: 'affiliate-platform',
+      JWT_AUDIENCE: 'affiliate-clients',
+      CORS_ORIGINS: 'http://localhost:3000',
+      DEFAULT_COMMISSION_RATE_BPS: '1000',
+      DEFAULT_CURRENCY: 'INR',
+      CURRENCY_MINOR_UNIT_DIGITS: '2',
+      REFERRAL_BASE_URL: 'http://localhost:3000',
+      PAYOUT_PROVIDER: 'simulated',
+      DEMO_CHECKOUT_ENABLED: 'true',
+      DEMO_PRODUCT_NAME: 'Demo Plan',
+      DEMO_PRODUCT_PRICE_MINOR: '100000',
+      BCRYPT_ROUNDS: '4',
+      RATE_LIMIT_DISABLED: 'true',
+      AUTH_RATE_LIMIT_MAX: '20',
+      API_RATE_LIMIT_MAX: '300',
+      LOG_LEVEL: 'silent',
+      TRUST_PROXY: 'false',
+      SEED_PASSWORD: 'DemoPass123!',
+    },
+  },
+});
