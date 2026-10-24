@@ -123,3 +123,98 @@ Tests use an in-memory MongoDB server and do not call the database in `.env`.
 - Rate limits are stored in memory and apply to a single API process.
 - A crash while a payout is in `IN_PAYOUT` can leave a commission claimed until it is repaired. The simulator itself does not call an external provider.
 - Refresh tokens are bearer tokens. The dashboard must not put them in local storage.
+
+## Future scope
+
+The current assignment is Version 1: campaigns, affiliate applications, campaign referral links, conversion attribution, commission calculation, and payout history. Version 2 and Version 3 are not part of this build.
+
+Keep conversions, commission transactions, fraud flags, support tickets, and dispute records as separate entities. Connect them by id. Do not fold them into one document.
+
+### Version 2 — Advanced tracking and operations
+
+Make affiliate tracking more reliable, support more than one tracking method, and give administrators tools to manage campaigns and investigate issues.
+
+1. Advanced conversion tracking
+   - Pixel tracking for browser-side events.
+   - Server-to-server postback tracking.
+   - Click ids and conversion ids for attribution.
+   - Attribution windows and duplicate-conversion prevention.
+   - Tracking and attribution logs for debugging.
+2. Fraud detection and prevention
+   - Detect duplicate or suspicious conversions.
+   - Identify self-referrals and abnormal click patterns.
+   - Flag unusual conversion rates or repeated events.
+   - Add risk scores and a manual review queue.
+   - Keep a record of flagged activity and decisions.
+3. Media and creative management
+   - Upload and manage banners, images, text ads, and promotional assets.
+   - Organize creatives by campaign and format.
+   - Let affiliates preview and download approved assets.
+   - Track creative usage and performance where that data exists.
+4. Advanced analytics and reporting
+   - Clicks, conversions, conversion rate, and commission reports.
+   - Campaign, affiliate, and creative performance comparisons.
+   - Date-range filtering and exportable reports.
+   - Reconciliation between tracked conversions and advertiser orders.
+5. Operational monitoring and escalations
+   - Alerts for tracking failures and postback errors.
+   - Flag conversions stuck in pending.
+   - Retry failed processing jobs safely.
+   - Admin queues for unresolved operational issues.
+   - Audit logs for important actions.
+
+Build Version 2 in this order:
+
+1. Conversion tracking: click ids, attribution windows, deduplication, and reliable event processing.
+2. Fraud detection, starting with rules and manual review.
+3. Operational monitoring and reconciliation.
+4. Analytics and reporting.
+5. Media and creative management.
+
+Add pixel or server-to-server tracking only when an advertiser needs that integration. Do not assume every campaign needs both.
+
+### Version 3 — Affiliate support, disputes, and resolution
+
+Give affiliates, advertisers, and administrators a clear path for disagreements, commission issues, and support requests.
+
+1. Support tickets
+   - Affiliates can raise a query or an issue.
+   - Link a ticket to a campaign, conversion, commission, or payout.
+   - Categorize tickets, set priority, and set status.
+   - Administrators can assign a ticket to support staff.
+2. Commission and conversion disputes
+   - Dispute a missing conversion.
+   - Challenge a rejected or reversed commission.
+   - Report an incorrect commission calculation.
+   - Attach evidence, such as an order reference or a screenshot.
+   - Track the dispute through review and resolution.
+3. Communication and evidence
+   - Threaded messages between the affiliate and support.
+   - Internal notes that affiliates cannot see.
+   - Evidence attachments and timestamps.
+   - Notify someone when a reply arrives or more information is requested.
+4. Resolution workflow
+   - Open, Under review, Awaiting information, then Resolved or Rejected.
+   - Assign an owner and a deadline.
+   - Record the final decision and the reason.
+   - Escalate overdue or high-priority disputes.
+   - Keep a complete audit trail.
+5. Commission adjustments and resolution reporting
+   - Apply an approved correction or reversal.
+   - Store the adjustment separately from the original transaction.
+   - Track how long disputes take and how they end.
+   - Report recurring issues by campaign or advertiser.
+
+### How the versions fit together
+
+| Capability | Version 1 | Version 2 | Version 3 |
+| --- | --- | --- | --- |
+| Campaign management | Core | Advanced campaign operations | Dispute context |
+| Affiliate applications and approval | Core | — | — |
+| Referral links and conversion tracking | Campaign link and one conversion per order | Pixel, server-to-server, and stronger attribution | Evidence for disputes |
+| Commission calculation | Campaign rules | Fraud checks and reconciliation | Corrections and adjustments |
+| Analytics | Basic dashboard | Advanced reporting | Support and dispute metrics |
+| Fraud detection | Basic validation | Risk scoring and review | Evidence during investigations |
+| Media creatives | — | Creative library | — |
+| Operational escalations | Basic admin handling | Alerts and queues | Formal ticket escalation |
+| Support tickets and disputes | — | Operational issue queues | Full resolution workflow |
