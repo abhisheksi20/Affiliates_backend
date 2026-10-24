@@ -36,6 +36,12 @@ const referralSchema = new mongoose.Schema(
       ref: "User",
       default: null,
     },
+    campaignId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Campaign",
+      default: null,
+      index: true,
+    },
   },
   { timestamps: true },
 );

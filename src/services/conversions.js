@@ -2,8 +2,9 @@ import { config } from "../config/env.js";
 import { Affiliate } from "../models/Affiliate.js";
 import { Referral } from "../models/Referral.js";
 import { Commission } from "../models/Commission.js";
-import { NotFoundError, ValidationError } from "../errors/AppError.js";
+import { ValidationError } from "../errors/AppError.js";
 import { calculateCommissionMinor } from "../utils/money.js";
+import { resolvePromotionCode } from "./campaigns.js";
 
 export async function createConversion({
   referralCode,
@@ -22,12 +23,9 @@ export async function createConversion({
     }
   }
 
-  const affiliate = await Affiliate.findOne({
-    referralCode: referralCode.toUpperCase(),
-  }).populate("userId", "email name");
-  if (!affiliate || !affiliate.userId) {
-    throw new NotFoundError("Referral code was not found");
-  }
+  const resolved = await resolvePromotionCode(referralCode);
+  const affiliate = resolved.affiliate;
+  const campaign = resolved.campaign;
 
   const normalizedEmail = customerEmail.toLowerCase();
   if (affiliate.userId.email === normalizedEmail) {
@@ -42,11 +40,8 @@ export async function createConversion({
     );
   }
 
-  const amountMinor = calculateCommissionMinor(
-    orderAmountMinor,
-    config.commissionRateBps,
-  );
-  if (amountMinor < 1) {
+  const priced = priceCommission(orderAmountMinor, campaign);
+  if (priced.amountMinor < 1) {
     throw new ValidationError(
       "The order amount is too small to earn a commission",
     );
@@ -64,6 +59,7 @@ export async function createConversion({
       source,
       idempotencyKey: idempotencyKey || undefined,
       createdBy,
+      campaignId: campaign?._id || null,
     });
   } catch (error) {
     if (error?.code === 11000 && idempotencyKey) {
@@ -79,13 +75,41 @@ export async function createConversion({
     referralId: referral._id,
     affiliateId: affiliate._id,
     orderAmountMinor,
-    rateBps: config.commissionRateBps,
-    amountMinor,
+    rateBps: priced.rateBps,
+    amountMinor: priced.amountMinor,
+    commissionType: priced.commissionType,
+    campaignId: campaign?._id || null,
     currency: config.currency,
     status: "PENDING",
   });
 
   return { referral, commission, affiliate, created: true };
+}
+
+function priceCommission(orderAmountMinor, campaign) {
+  if (!campaign) {
+    return {
+      commissionType: "PERCENTAGE",
+      rateBps: config.commissionRateBps,
+      amountMinor: calculateCommissionMinor(
+        orderAmountMinor,
+        config.commissionRateBps,
+      ),
+    };
+  }
+  if (campaign.commissionType === "FIXED") {
+    return {
+      commissionType: "FIXED",
+      rateBps: 0,
+      amountMinor:
+        campaign.amountMinor > orderAmountMinor ? 0 : campaign.amountMinor,
+    };
+  }
+  return {
+    commissionType: "PERCENTAGE",
+    rateBps: campaign.rateBps,
+    amountMinor: calculateCommissionMinor(orderAmountMinor, campaign.rateBps),
+  };
 }
 
 async function findByIdempotencyKey(idempotencyKey) {

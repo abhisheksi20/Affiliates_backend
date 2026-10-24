@@ -19,6 +19,16 @@ const commissionSchema = new mongoose.Schema(
     orderAmountMinor: { type: Number, required: true },
     rateBps: { type: Number, required: true },
     amountMinor: { type: Number, required: true, min: 0 },
+    commissionType: {
+      type: String,
+      enum: ["PERCENTAGE", "FIXED"],
+      default: "PERCENTAGE",
+    },
+    campaignId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Campaign",
+      default: null,
+    },
     currency: { type: String, required: true },
     status: { type: String, enum: STATUSES, default: "PENDING", index: true },
     approvedBy: {

@@ -10,8 +10,8 @@ import {
   textSchema,
 } from "../../validators/common.js";
 import { config } from "../../config/env.js";
-import { Affiliate } from "../../models/Affiliate.js";
 import { NotFoundError } from "../../errors/AppError.js";
+import { resolvePromotionCode } from "../../services/campaigns.js";
 import { createConversion } from "../../services/conversions.js";
 import { createExternalOrderId } from "../../utils/referralCode.js";
 import { presentCommission, presentReferral } from "../../utils/presenters.js";
@@ -32,23 +32,27 @@ router.get(
   ),
   asyncHandler(async (req, res) => {
     ensureEnabled();
-    const affiliate = await Affiliate.findOne({
-      referralCode: req.validated.params.code,
-    });
-    if (!affiliate) {
-      throw new NotFoundError("Referral code was not found");
-    }
+    const resolved = await resolvePromotionCode(req.validated.params.code);
     sendSuccess(res, {
       message: "Referral code",
       data: {
-        referralCode: affiliate.referralCode,
-        displayName: affiliate.displayName,
+        referralCode: resolved.code,
+        displayName: resolved.affiliate.displayName,
         currency: config.currency,
         minorUnitDigits: config.minorUnitDigits,
         product: {
           name: config.demoProductName,
           priceMinor: config.demoProductPriceMinor,
         },
+        campaign: resolved.campaign
+          ? {
+              id: resolved.campaign.id,
+              name: resolved.campaign.name,
+              commissionType: resolved.campaign.commissionType,
+              rateBps: resolved.campaign.rateBps ?? null,
+              amountMinor: resolved.campaign.amountMinor ?? null,
+            }
+          : null,
       },
     });
   }),

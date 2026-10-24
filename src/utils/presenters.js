@@ -1,4 +1,5 @@
 import { config } from "../config/env.js";
+import { campaignIsOpen } from "./campaignRules.js";
 import { maskDestination } from "./money.js";
 
 export function presentUser(user) {
@@ -37,6 +38,7 @@ export function presentReferral(referral, { includeCustomer = false } = {}) {
     customerName: includeCustomer ? referral.customerName : undefined,
     customerEmail: includeCustomer ? referral.customerEmail : undefined,
     source: referral.source,
+    campaignId: referral.campaignId ? String(referral.campaignId) : null,
     affiliate: affiliate
       ? {
           id: affiliate.id,
@@ -61,6 +63,8 @@ export function presentCommission(commission) {
     orderAmountMinor: commission.orderAmountMinor,
     amountMinor: commission.amountMinor,
     rateBps: commission.rateBps,
+    commissionType: commission.commissionType || "PERCENTAGE",
+    campaignId: commission.campaignId ? String(commission.campaignId) : null,
     currency: commission.currency,
     rejectionReason: commission.rejectionReason || "",
     approvedAt: commission.approvedAt,
@@ -101,5 +105,82 @@ export function presentPayout(payout) {
       : { id: payout.affiliateId?.toString?.() || payout.affiliateId },
     createdAt: payout.createdAt,
     processedAt: payout.processedAt,
+  };
+}
+
+export function presentCampaign(campaign) {
+  return {
+    id: campaign.id,
+    name: campaign.name,
+    summary: campaign.summary || "",
+    description: campaign.description || "",
+    category: campaign.category || "",
+    commissionType: campaign.commissionType,
+    rateBps: campaign.rateBps ?? null,
+    amountMinor: campaign.amountMinor ?? null,
+    currency: campaign.currency,
+    startsAt: campaign.startsAt,
+    endsAt: campaign.endsAt,
+    status: campaign.status,
+    terms: campaign.terms || "",
+    eligibility: campaign.eligibility || "",
+    open: campaignIsOpen(campaign),
+    createdAt: campaign.createdAt,
+  };
+}
+
+export function presentCampaignApplication(
+  application,
+  { audience = "affiliate", link = null } = {},
+) {
+  const campaign = application.campaignId?.name ? application.campaignId : null;
+  const affiliate = application.affiliateId?.displayName
+    ? application.affiliateId
+    : null;
+  const reviewer = application.reviewedBy?.name ? application.reviewedBy : null;
+  const shared = {
+    id: application.id,
+    status: application.status,
+    affiliateMessage: application.affiliateMessage || "",
+    requestedAt: application.requestedAt,
+    reviewedAt: application.reviewedAt,
+    decisionReason: application.decisionReason || "",
+    campaign: campaign
+      ? presentCampaign(campaign)
+      : { id: String(application.campaignId) },
+    createdAt: application.createdAt,
+    updatedAt: application.updatedAt,
+  };
+
+  if (audience === "admin") {
+    return {
+      ...shared,
+      internalReviewNote: application.internalReviewNote || "",
+      reviewedBy: reviewer
+        ? { id: reviewer.id, name: reviewer.name, email: reviewer.email }
+        : null,
+      affiliate: affiliate
+        ? {
+            id: affiliate.id,
+            name: affiliate.displayName,
+            email: affiliate.userId?.email || null,
+            referralCode: affiliate.referralCode,
+            payoutLabel: affiliate.payoutLabel || "",
+            createdAt: affiliate.createdAt,
+          }
+        : { id: String(application.affiliateId) },
+    };
+  }
+
+  return {
+    ...shared,
+    canReapply:
+      application.status === "REJECTED" && campaign
+        ? campaignIsOpen(campaign)
+        : false,
+    referralCode: link?.code || null,
+    referralUrl: link
+      ? `${config.referralBaseUrl}/r/${link.code}`
+      : null,
   };
 }
