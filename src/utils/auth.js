@@ -19,6 +19,7 @@ export async function createUserAccount({
   password,
   role,
   payoutLabel,
+  createdBy,
 }) {
   const existing = await User.findOne({ email });
   if (existing) {
@@ -31,6 +32,7 @@ export async function createUserAccount({
     email,
     passwordHash,
     role,
+    createdBy,
   });
   const affiliate =
     role === "AFFILIATE"

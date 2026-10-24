@@ -341,6 +341,26 @@ describe("affiliate commission payout workflow", () => {
       });
     expect(affiliate.status).toBe(201);
     expect(affiliate.body.data.affiliate.referralCode).toHaveLength(8);
+
+    await registerAffiliate("public-list@example.com");
+    const listed = await request(app)
+      .get("/api/v1/users?limit=50")
+      .set("Authorization", `Bearer ${adminToken}`);
+    expect(listed.status).toBe(200);
+    const emails = listed.body.data.map((user) => user.email);
+    expect(emails).toHaveLength(2);
+    expect(emails).toContain("new.affiliate@example.com");
+    expect(emails).toContain("new.finance@example.com");
+    expect(emails).not.toContain("public-list@example.com");
+    expect(emails).not.toContain("admin-create@example.com");
+    expect(listed.body.data[0].password).toBeUndefined();
+    expect(JSON.stringify(listed.body)).not.toContain("passwordHash");
+    expect(JSON.stringify(listed.body)).not.toContain("FinancePass1");
+
+    const hidden = await request(app)
+      .get("/api/v1/users")
+      .set("Authorization", `Bearer ${managerToken}`);
+    expect(hidden.status).toBe(403);
   });
 
   it("rejects profile fields that an affiliate must not change", async () => {
