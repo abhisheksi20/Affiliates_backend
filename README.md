@@ -15,22 +15,15 @@ npm install
 npm run dev
 ```
 
-The API listens on `PORT`, default `4000`. Start MongoDB before the API. Each startup upserts the admin from `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD`. A restart sets that admin password again. Other accounts are created by that admin in the dashboard. `npm run seed` still adds the local demo staff, affiliate `DEMO1001`, and sample orders. The dashboard and mobile app start after the API.
+The API listens on `PORT`, default `4000`. Start MongoDB before the API. Each startup upserts the admin from `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD`. A restart sets that admin password again. Other accounts are created by that admin in the dashboard. `npm run seed` still adds local demo staff, one affiliate, and sample orders. The dashboard and mobile app start after the API.
 
 `GET /health` returns `{ "data": { "status": "ok" } }`.
 
-## Demo accounts
+## Demo data
 
-`npm run seed` creates these local demo users. The password is the `SEED_PASSWORD` value, which is `DemoPass123!` in `.env.example`. The admin who can sign in before that seed is the `ADMIN_EMAIL` account.
+`npm run seed` creates local demo staff, one affiliate, one campaign, and sample orders. Sign-in for those accounts uses `SEED_PASSWORD` from the environment. The admin who can sign in before that seed is the `ADMIN_EMAIL` account, with the password from `ADMIN_PASSWORD`.
 
-| Email | Role |
-| --- | --- |
-| affiliate@demo.test | AFFILIATE |
-| manager@demo.test | AFFILIATE_MANAGER |
-| finance@demo.test | FINANCE |
-| admin@demo.test | ADMIN |
-
-The seeded affiliate code is `DEMO1001`. Seed data includes one pending commission, one approved commission, and one paid payout. Order amount is `DEMO_PRODUCT_PRICE_MINOR` (100000 minor units). At the default 10% rate that commission is 10000 minor units.
+Seed data includes one pending commission, one approved commission, and one paid payout. Order amount is `DEMO_PRODUCT_PRICE_MINOR` (100000 minor units). At the default 10% rate that commission is 10000 minor units.
 
 ## Currency and commission
 
