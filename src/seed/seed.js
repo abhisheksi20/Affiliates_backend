@@ -1,6 +1,13 @@
 import { config } from "../config/env.js";
 import { connectDatabase, disconnectDatabase } from "../config/database.js";
+import { CampaignLink } from "../models/CampaignLink.js";
 import { createConversion } from "../services/conversions.js";
+import {
+  approveApplication,
+  createCampaign,
+  getReferralLink,
+  submitApplication,
+} from "../services/campaigns.js";
 import { decideCommission } from "../services/commissions.js";
 import { processPayout } from "../services/payouts.js";
 import { logger } from "../utils/logger.js";
@@ -8,22 +15,23 @@ import { seedUsers } from "./seedUsers.js";
 
 async function main() {
   await connectDatabase();
-  const { manager, finance, affiliate } = await seedUsers();
+  const { manager, finance, admin, affiliateUser, affiliate } = await seedUsers();
+  const campaignCode = await ensureCampaignCode(admin, affiliateUser, affiliate);
 
   const pending = await ensureConversion(
-    affiliate,
+    campaignCode,
     manager.id,
     "seed-order-pending",
     "buyer.pending@demo.test",
   );
   const approved = await ensureConversion(
-    affiliate,
+    campaignCode,
     manager.id,
     "seed-order-approved",
     "buyer.approved@demo.test",
   );
   const paid = await ensureConversion(
-    affiliate,
+    campaignCode,
     manager.id,
     "seed-order-paid",
     "buyer.paid@demo.test",
@@ -47,7 +55,7 @@ async function main() {
 
   logger.info(
     {
-      affiliateCode: affiliate.referralCode,
+      campaignCode,
       pendingOrder: pending.referral.externalOrderId,
     },
     "Seed completed",
@@ -55,8 +63,33 @@ async function main() {
   await disconnectDatabase();
 }
 
+async function ensureCampaignCode(admin, affiliateUser, affiliate) {
+  const existing = await CampaignLink.findOne({ affiliateId: affiliate._id });
+  if (existing) {
+    return existing.code;
+  }
+  const campaign = await createCampaign(
+    {
+      name: "Demo Plan",
+      summary: "The seeded demo campaign",
+      commissionType: "PERCENTAGE",
+      rateBps: config.commissionRateBps,
+      startsAt: new Date(Date.now() - 60_000),
+      status: "ACTIVE",
+    },
+    admin.id,
+  );
+  const application = await submitApplication({
+    campaignId: campaign.id,
+    userId: affiliateUser.id,
+  });
+  await approveApplication(application.id, admin.id);
+  const link = await getReferralLink(application.id, affiliateUser.id);
+  return link.code;
+}
+
 async function ensureConversion(
-  affiliate,
+  campaignCode,
   actorId,
   externalOrderId,
   customerEmail,
@@ -69,7 +102,7 @@ async function ensureConversion(
     return { referral: existing, commission };
   }
   return createConversion({
-    referralCode: affiliate.referralCode,
+    referralCode: campaignCode,
     externalOrderId,
     orderAmountMinor: config.demoProductPriceMinor,
     customerEmail,

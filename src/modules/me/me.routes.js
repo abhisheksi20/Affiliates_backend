@@ -49,24 +49,8 @@ router.get(
       message: "Affiliate summary",
       data: {
         currency: config.currency,
-        referralCode: affiliate.referralCode,
-        referralUrl: `${config.referralBaseUrl}/r/${affiliate.referralCode}`,
         referralCount,
         ...amountsByStatus(grouped),
-      },
-    });
-  }),
-);
-
-router.get(
-  "/referral",
-  asyncHandler(async (req, res) => {
-    const affiliate = await requireAffiliate(req.user.id);
-    sendSuccess(res, {
-      message: "Referral code",
-      data: {
-        referralCode: affiliate.referralCode,
-        referralUrl: `${config.referralBaseUrl}/r/${affiliate.referralCode}`,
       },
     });
   }),

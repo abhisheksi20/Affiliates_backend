@@ -76,11 +76,12 @@ describe("affiliate commission payout workflow", () => {
     );
     const financeToken = await staffToken("FINANCE", "finance@example.com");
 
+    const code = await campaignCode(affiliate);
     const conversion = await request(app)
       .post("/api/v1/conversions")
       .set("Authorization", `Bearer ${managerToken}`)
       .send({
-        referralCode: affiliate.referralCode,
+        referralCode: code,
         externalOrderId: "order-100",
         orderAmountMinor: 100000,
         customerEmail: "buyer@example.com",
@@ -94,7 +95,7 @@ describe("affiliate commission payout workflow", () => {
       .post("/api/v1/conversions")
       .set("Authorization", `Bearer ${managerToken}`)
       .send({
-        referralCode: affiliate.referralCode,
+        referralCode: code,
         externalOrderId: "order-100",
         orderAmountMinor: 100000,
         customerEmail: "buyer@example.com",
@@ -105,7 +106,7 @@ describe("affiliate commission payout workflow", () => {
       .post("/api/v1/conversions")
       .set("Authorization", `Bearer ${managerToken}`)
       .send({
-        referralCode: affiliate.referralCode,
+        referralCode: code,
         externalOrderId: "order-self",
         orderAmountMinor: 100000,
         customerEmail: "owner@example.com",
@@ -213,11 +214,12 @@ describe("affiliate commission payout workflow", () => {
       "FINANCE",
       "reject-finance@example.com",
     );
+    const code = await campaignCode(affiliate);
     const conversion = await request(app)
       .post("/api/v1/conversions")
       .set("Authorization", `Bearer ${managerToken}`)
       .send({
-        referralCode: affiliate.referralCode,
+        referralCode: code,
         externalOrderId: "order-reject",
         orderAmountMinor: 50000,
         customerEmail: "buyer-reject@example.com",
@@ -257,11 +259,12 @@ describe("affiliate commission payout workflow", () => {
       "FINANCE",
       "race-finance@example.com",
     );
+    const code = await campaignCode(affiliate);
     const conversion = await request(app)
       .post("/api/v1/conversions")
       .set("Authorization", `Bearer ${managerToken}`)
       .send({
-        referralCode: affiliate.referralCode,
+        referralCode: code,
         externalOrderId: "order-race",
         orderAmountMinor: 100000,
         customerEmail: "buyer-race@example.com",
@@ -372,6 +375,40 @@ describe("affiliate commission payout workflow", () => {
     expect(response.status).toBe(400);
   });
 });
+
+async function campaignCode(affiliate) {
+  const admin = await staffToken(
+    "ADMIN",
+    `campaign-${affiliate.affiliateId}@example.com`,
+  );
+  const campaign = await request(app)
+    .post("/api/v1/campaigns")
+    .set("Authorization", `Bearer ${admin}`)
+    .send({
+      name: "Default plan",
+      commissionType: "PERCENTAGE",
+      rateBps: 1000,
+      startsAt: new Date(Date.now() - 60_000).toISOString(),
+    });
+  expect(campaign.status).toBe(201);
+  const application = await request(app)
+    .post(`/api/v1/campaigns/${campaign.body.data.id}/applications`)
+    .set("Authorization", `Bearer ${affiliate.accessToken}`)
+    .send({});
+  expect(application.status).toBe(201);
+  const approved = await request(app)
+    .post(`/api/v1/campaign-applications/${application.body.data.id}/approve`)
+    .set("Authorization", `Bearer ${admin}`)
+    .send({});
+  expect(approved.status).toBe(200);
+  const link = await request(app)
+    .get(
+      `/api/v1/me/campaign-applications/${application.body.data.id}/referral-link`,
+    )
+    .set("Authorization", `Bearer ${affiliate.accessToken}`);
+  expect(link.status).toBe(200);
+  return link.body.data.code;
+}
 
 async function registerAffiliate(email) {
   const response = await request(app).post("/api/v1/auth/register").send({

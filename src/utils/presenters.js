@@ -20,7 +20,6 @@ export function presentAffiliate(affiliate, { includeEmail = true } = {}) {
     name: affiliate.displayName,
     email: includeEmail ? user?.email || null : undefined,
     referralCode: affiliate.referralCode,
-    referralUrl: `${config.referralBaseUrl}/r/${affiliate.referralCode}`,
     payoutLabel: affiliate.payoutLabel || "",
     createdAt: affiliate.createdAt,
   };

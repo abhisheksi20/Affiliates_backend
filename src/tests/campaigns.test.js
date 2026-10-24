@@ -181,9 +181,7 @@ describe("campaign applications", () => {
       customerEmail: "buyer-personal@example.com",
       idempotencyKey: crypto.randomUUID(),
     });
-    expect(personal.status).toBe(201);
-    expect(personal.body.data.referral.campaignId).toBeNull();
-    expect(personal.body.data.commission.amountMinor).toBe(10000);
+    expect(personal.status).toBe(404);
   });
 
   it("rejects with a required reason and allows a later reapplication", async () => {

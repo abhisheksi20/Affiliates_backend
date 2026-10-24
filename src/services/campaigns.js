@@ -309,13 +309,7 @@ export async function resolvePromotionCode(code) {
     return { affiliate, campaign, code: link.code };
   }
 
-  const affiliate = await Affiliate.findOne({
-    referralCode: normalized,
-  }).populate("userId", "email name");
-  if (!affiliate?.userId) {
-    throw new NotFoundError("Referral code was not found");
-  }
-  return { affiliate, campaign: null, code: affiliate.referralCode };
+  throw new NotFoundError("Referral code was not found");
 }
 
 export async function searchApplicationFilter({
