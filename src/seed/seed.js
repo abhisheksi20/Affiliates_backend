@@ -1,55 +1,14 @@
-import bcrypt from "bcryptjs";
 import { config } from "../config/env.js";
 import { connectDatabase, disconnectDatabase } from "../config/database.js";
-import { User } from "../models/User.js";
-import { Affiliate } from "../models/Affiliate.js";
 import { createConversion } from "../services/conversions.js";
 import { decideCommission } from "../services/commissions.js";
 import { processPayout } from "../services/payouts.js";
 import { logger } from "../utils/logger.js";
-
-const PASSWORD = config.seedPassword || "DemoPass123!";
-
-const STAFF = [
-  {
-    name: "Demo Manager",
-    email: "manager@demo.test",
-    role: "AFFILIATE_MANAGER",
-  },
-  { name: "Demo Finance", email: "finance@demo.test", role: "FINANCE" },
-  { name: "Demo Admin", email: "admin@demo.test", role: "ADMIN" },
-];
-
-async function upsertUser({ name, email, role }) {
-  const passwordHash = await bcrypt.hash(PASSWORD, config.bcryptRounds);
-  return User.findOneAndUpdate(
-    { email },
-    { name, email, role, passwordHash, status: "ACTIVE" },
-    { upsert: true, returnDocument: "after", setDefaultsOnInsert: true },
-  );
-}
+import { seedUsers } from "./seedUsers.js";
 
 async function main() {
   await connectDatabase();
-  const manager = await upsertUser(STAFF[0]);
-  const finance = await upsertUser(STAFF[1]);
-  await upsertUser(STAFF[2]);
-
-  const affiliateUser = await upsertUser({
-    name: "Demo Affiliate",
-    email: "affiliate@demo.test",
-    role: "AFFILIATE",
-  });
-
-  let affiliate = await Affiliate.findOne({ userId: affiliateUser.id });
-  if (!affiliate) {
-    affiliate = await Affiliate.create({
-      userId: affiliateUser.id,
-      displayName: affiliateUser.name,
-      referralCode: "DEMO1001",
-      payoutLabel: "demo@upi",
-    });
-  }
+  const { manager, finance, affiliate } = await seedUsers();
 
   const pending = await ensureConversion(
     affiliate,
