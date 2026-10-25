@@ -77,7 +77,7 @@ export async function updateCampaign(id, body) {
   return presentCampaign(campaign);
 }
 
-export async function transitionCampaign(id, nextStatus) {
+export async function transitionCampaign(id, nextStatus, note = "") {
   const campaign = await Campaign.findById(id);
   if (!campaign) {
     throw new NotFoundError("Campaign not found");
@@ -92,6 +92,7 @@ export async function transitionCampaign(id, nextStatus) {
     assertPublishable(campaign);
   }
   campaign.status = nextStatus;
+  campaign.statusNote = note || "";
   await campaign.save();
   return presentCampaign(campaign);
 }

@@ -1,7 +1,10 @@
 import { config } from "../config/env.js";
 import { campaignIsOpen } from "./campaignRules.js";
 import { describeRule } from "../modules/campaigns/rules/campaign-eligibility-rules.js";
-import { editableFieldsFor } from "../modules/campaigns/rules/campaign-editable-fields.js";
+import {
+  canonicalStatus,
+  editableFieldsFor,
+} from "../modules/campaigns/rules/campaign-editable-fields.js";
 import { maskDestination } from "./money.js";
 
 export function presentUser(user) {
@@ -123,7 +126,8 @@ export function presentCampaign(campaign) {
     currency: campaign.currency,
     startsAt: campaign.startsAt,
     endsAt: campaign.endsAt,
-    status: campaign.status,
+    status: canonicalStatus(campaign.status),
+    statusNote: campaign.statusNote || "",
     terms: campaign.terms || "",
     eligibility: campaign.eligibility || "",
     eligibilityRules: (campaign.eligibilityRules || []).map((rule) => ({

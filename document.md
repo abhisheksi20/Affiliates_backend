@@ -91,7 +91,7 @@ Sign in on the dashboard. The admin sees every staff page, plus Campaigns, Appli
 
 ### Create a campaign
 
-On Campaigns, enter the name, summary, description, category, commission, dates, eligibility rules, and terms, then save a draft.
+Campaigns lists every campaign. Create campaign, at the top right, opens a separate form. Edit opens that same form and loads the campaign from the server. Back to campaigns returns to the list. On the form, enter the name, summary, description, category, commission, dates, eligibility rules, and terms, then save a draft.
 
 - Percentage commission is a rate, such as 10 for 10 percent.
 - Fixed commission is an amount in the configured currency.
@@ -101,7 +101,7 @@ On Campaigns, enter the name, summary, description, category, commission, dates,
 
 A new campaign starts as a draft. Affiliates do not see drafts. After publication, the name, summary, description, and category can still be edited. Commission, dates, terms, and eligibility stay locked. Pausing or resuming does not unlock them.
 
-From a published campaign an admin can pause, resume, end, or archive it. A paused, ended, archived, future, or finished campaign does not take new applications. Ending is final except for archiving. An archived campaign stays as history and is hidden from the affiliate list.
+From a published campaign an admin can pause, resume, end, or archive it. Each of those actions, and publish, asks for confirmation. A note is optional. The latest note is kept with the campaign. A paused, ended, archived, future, or finished campaign does not take new applications. Ending is final except for archiving. An archived campaign stays as history and is hidden from the affiliate list.
 
 Publishing a campaign does not approve any affiliate. Each affiliate still applies, and an admin still approves that application before a link exists.
 

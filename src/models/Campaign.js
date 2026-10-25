@@ -22,6 +22,7 @@ const campaignSchema = new mongoose.Schema(
       default: "DRAFT",
       index: true,
     },
+    statusNote: { type: String, default: "", trim: true, maxlength: 500 },
     terms: { type: String, default: "", trim: true, maxlength: 2000 },
     eligibility: { type: String, default: "", trim: true, maxlength: 500 },
     eligibilityRules: {

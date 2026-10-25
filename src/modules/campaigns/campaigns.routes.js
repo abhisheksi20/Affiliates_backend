@@ -216,11 +216,15 @@ for (const [path, status, message] of [
   router.post(
     `/:id/${path}`,
     authorize("ADMIN"),
-    validate(idOnly()),
+    validate(transitionSchema()),
     asyncHandler(async (req, res) => {
       sendSuccess(res, {
         message,
-        data: await transitionCampaign(req.validated.params.id, status),
+        data: await transitionCampaign(
+          req.validated.params.id,
+          status,
+          req.validated.body.note,
+        ),
       });
     }),
   );
@@ -250,9 +254,9 @@ router.post(
   }),
 );
 
-function idOnly() {
+function transitionSchema() {
   return z.object({
-    body: z.object({}).strict(),
+    body: z.object({ note: optionalTextSchema(500) }).strict(),
     query: z.object({}).strict(),
     params: z.object({ id: objectIdSchema }),
   });

@@ -263,8 +263,9 @@ describe("campaign applications", () => {
     const paused = await request(app)
       .post(`/api/v1/campaigns/${campaign.body.data.id}/pause`)
       .set("Authorization", `Bearer ${admin}`)
-      .send({});
+      .send({ note: "Seasonal pause" });
     expect(paused.status).toBe(200);
+    expect(paused.body.data.statusNote).toBe("Seasonal pause");
     const stillLocked = await request(app)
       .patch(`/api/v1/campaigns/${campaign.body.data.id}`)
       .set("Authorization", `Bearer ${admin}`)

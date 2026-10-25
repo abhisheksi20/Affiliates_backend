@@ -27,18 +27,25 @@ const TRANSITIONS = {
   ARCHIVED: [],
 };
 
+export function canonicalStatus(status) {
+  if (status === "ACTIVE") return "PUBLISHED";
+  if (status === "INACTIVE") return "PAUSED";
+  return status;
+}
+
 export function editableFieldsFor(status) {
-  if (status === "DRAFT") {
+  const current = canonicalStatus(status);
+  if (current === "DRAFT") {
     return [...DESCRIPTIVE_FIELDS, ...COMMERCIAL_FIELDS];
   }
-  if (status === "PUBLISHED" || status === "PAUSED" || status === "ENDED") {
+  if (current === "PUBLISHED" || current === "PAUSED" || current === "ENDED") {
     return [...DESCRIPTIVE_FIELDS];
   }
   return [];
 }
 
 export function canTransition(from, to) {
-  return (TRANSITIONS[from] || []).includes(to);
+  return (TRANSITIONS[canonicalStatus(from)] || []).includes(to);
 }
 
 export function assertEditableUpdate(status, body) {
