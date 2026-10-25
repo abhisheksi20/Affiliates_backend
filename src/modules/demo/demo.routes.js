@@ -86,16 +86,16 @@ router.post(
       source: "DEMO_CHECKOUT",
       idempotencyKey: req.validated.body.idempotencyKey,
     });
-    const [referral, commission] = await Promise.all([
-      Referral.findById(result.referral.id).populate(
-        "affiliateId",
-        "displayName referralCode",
-      ),
-      Commission.findById(result.commission.id).populate([
-        { path: "referralId", select: "externalOrderId" },
-        { path: "affiliateId", select: "displayName referralCode" },
-      ]),
-    ]);
+    const referral = await Referral.findById(result.referral.id).populate(
+      "affiliateId",
+      "displayName referralCode",
+    );
+    const commission = result.commission
+      ? await Commission.findById(result.commission.id).populate([
+          { path: "referralId", select: "externalOrderId" },
+          { path: "affiliateId", select: "displayName referralCode" },
+        ])
+      : null;
     sendSuccess(res, {
       status: result.created ? 201 : 200,
       message: result.created
@@ -104,7 +104,8 @@ router.post(
       data: {
         simulated: true,
         referral: presentReferral(referral),
-        commission: presentCommission(commission),
+        commission: commission ? presentCommission(commission) : null,
+        eligible: result.eligible !== false,
       },
     });
   }),

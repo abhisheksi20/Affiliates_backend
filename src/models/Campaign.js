@@ -18,12 +18,27 @@ const campaignSchema = new mongoose.Schema(
     endsAt: { type: Date, default: null },
     status: {
       type: String,
-      enum: ["DRAFT", "ACTIVE", "INACTIVE"],
-      default: "ACTIVE",
+      enum: ["DRAFT", "PUBLISHED", "PAUSED", "ENDED", "ARCHIVED"],
+      default: "DRAFT",
       index: true,
     },
     terms: { type: String, default: "", trim: true, maxlength: 2000 },
     eligibility: { type: String, default: "", trim: true, maxlength: 500 },
+    eligibilityRules: {
+      type: [
+        {
+          type: {
+            type: String,
+            enum: ["MIN_ORDER_AMOUNT", "MIN_PRODUCT_PRICE"],
+            required: true,
+          },
+          operator: { type: String, enum: ["GTE"], required: true },
+          valueMinor: { type: Number, required: true, min: 1 },
+          enabled: { type: Boolean, default: true },
+        },
+      ],
+      default: [],
+    },
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",

@@ -6,6 +6,11 @@ import { CampaignApplication } from "../models/CampaignApplication.js";
 import { CampaignLink } from "../models/CampaignLink.js";
 import { ConflictError, NotFoundError, ValidationError } from "../errors/AppError.js";
 import { campaignIsOpen } from "../utils/campaignRules.js";
+import {
+  assertEditableUpdate,
+  canTransition,
+} from "../modules/campaigns/rules/campaign-editable-fields.js";
+import { validateEligibilityRules } from "../modules/campaigns/rules/campaign-rule-validation.js";
 import { generateReferralCode } from "../utils/referralCode.js";
 import {
   presentCampaign,
@@ -23,6 +28,10 @@ export async function requireAffiliateForUser(userId) {
 }
 
 export async function createCampaign(input, adminId) {
+  const ruleErrors = validateEligibilityRules(input.eligibilityRules || []);
+  if (ruleErrors.length > 0) {
+    throw new ValidationError("The eligibility rules are invalid", ruleErrors);
+  }
   return Campaign.create({
     name: input.name,
     summary: input.summary || "",
@@ -34,11 +43,57 @@ export async function createCampaign(input, adminId) {
     currency: config.currency,
     startsAt: input.startsAt,
     endsAt: input.endsAt || null,
-    status: input.status || "ACTIVE",
+    status: "DRAFT",
     terms: input.terms || "",
     eligibility: input.eligibility || "",
+    eligibilityRules: input.eligibilityRules || [],
     createdBy: adminId,
   });
+}
+
+export async function updateCampaign(id, body) {
+  const campaign = await Campaign.findById(id);
+  if (!campaign) {
+    throw new NotFoundError("Campaign not found");
+  }
+  const blocked = assertEditableUpdate(campaign.status, body);
+  if (blocked.length > 0) {
+    throw new ValidationError("These fields cannot be changed", blocked.map((field) => ({
+      path: field,
+      message: "This field is locked for the current campaign status",
+    })));
+  }
+  if (body.eligibilityRules) {
+    const errors = validateEligibilityRules(body.eligibilityRules);
+    if (errors.length > 0) {
+      throw new ValidationError("The eligibility rules are invalid", errors);
+    }
+  }
+  Object.assign(campaign, body);
+  if (body.endsAt === undefined && "endsAt" in body) {
+    campaign.endsAt = null;
+  }
+  await campaign.save();
+  return presentCampaign(campaign);
+}
+
+export async function transitionCampaign(id, nextStatus) {
+  const campaign = await Campaign.findById(id);
+  if (!campaign) {
+    throw new NotFoundError("Campaign not found");
+  }
+  if (!canTransition(campaign.status, nextStatus)) {
+    throw new ConflictError(
+      "This campaign cannot move to that status",
+      "INVALID_STATE",
+    );
+  }
+  if (nextStatus === "PUBLISHED" && campaign.status === "DRAFT") {
+    assertPublishable(campaign);
+  }
+  campaign.status = nextStatus;
+  await campaign.save();
+  return presentCampaign(campaign);
 }
 
 export async function listCampaignsForAdmin({ page, limit, status }) {
@@ -57,7 +112,7 @@ export async function listCampaignsForAffiliate(userId, { page, limit }) {
   const affiliate = await requireAffiliateForUser(userId);
   const now = new Date();
   const filter = {
-    status: "ACTIVE",
+    status: "PUBLISHED",
     startsAt: { $lte: now },
     $or: [{ endsAt: null }, { endsAt: { $gte: now } }],
   };
@@ -97,18 +152,6 @@ export async function getCampaign(id, user) {
     throw new NotFoundError("Campaign not found");
   }
   return withAffiliateAccess(campaign, application);
-}
-
-export async function setCampaignStatus(id, status) {
-  const campaign = await Campaign.findByIdAndUpdate(
-    id,
-    { $set: { status } },
-    { new: true },
-  );
-  if (!campaign) {
-    throw new NotFoundError("Campaign not found");
-  }
-  return presentCampaign(campaign);
 }
 
 export async function submitApplication({ campaignId, userId, message }) {
@@ -445,6 +488,29 @@ async function ensureCampaignLink(application) {
     }
   }
   throw new ConflictError("Could not create a referral link");
+}
+
+function assertPublishable(campaign) {
+  const errors = [];
+  if (!campaign.name || campaign.name.trim().length < 2) {
+    errors.push({ path: "name", message: "Enter a campaign name" });
+  }
+  if (!campaign.startsAt) {
+    errors.push({ path: "startsAt", message: "Choose a start date" });
+  }
+  if (campaign.endsAt && campaign.endsAt <= campaign.startsAt) {
+    errors.push({ path: "endsAt", message: "End date must be after the start date" });
+  }
+  if (campaign.commissionType === "PERCENTAGE" && !campaign.rateBps) {
+    errors.push({ path: "rateBps", message: "Enter a commission rate" });
+  }
+  if (campaign.commissionType === "FIXED" && !campaign.amountMinor) {
+    errors.push({ path: "amountMinor", message: "Enter a commission amount" });
+  }
+  errors.push(...validateEligibilityRules(campaign.eligibilityRules));
+  if (errors.length > 0) {
+    throw new ValidationError("This campaign is not ready to publish", errors);
+  }
 }
 
 async function rejectSecondDecision(id) {

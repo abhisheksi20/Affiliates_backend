@@ -53,8 +53,8 @@ Managers cannot pay commissions. Finance cannot approve or reject a commission. 
 
 1. Register in the mobile app with a name, email, password, and an optional payout label. Registration always creates an affiliate. A role cannot be chosen on this form.
 2. Sign in. The Home screen shows referral, pending, approved, and paid totals.
-3. Open Campaigns, then Discover. Only campaigns that are active and inside their dates are listed.
-4. Open a campaign and read the description, commission, dates, eligibility, and terms. Apply with an optional message. The application stays pending. There is no link yet.
+3. Open Campaigns, then Discover. Only published campaigns that are inside their dates are listed.
+4. Open a campaign and read the description, commission, dates, eligibility rules, and terms. Apply with an optional message. The application stays pending. There is no link yet.
 5. Open My campaigns to filter by All, Pending, Approved, or Rejected. A rejection shows the reason. Reapply only while the campaign is still open.
 6. After an admin approves the application, copy the campaign link from My campaigns or from the campaign screen. Copying again returns the same link. A second approval does not create a second link.
 7. Share that link. The customer completes checkout. The conversion appears under Referrals. Commissions and Payouts show the later states.
@@ -91,13 +91,21 @@ Sign in on the dashboard. The admin sees every staff page, plus Campaigns, Appli
 
 ### Create a campaign
 
-On Campaigns, enter the name, summary, description, category, commission, dates, eligibility, and terms.
+On Campaigns, enter the name, summary, description, category, commission, dates, eligibility rules, and terms, then save a draft.
 
 - Percentage commission is a rate, such as 10 for 10 percent.
 - Fixed commission is an amount in the configured currency.
-- The campaign can be active immediately, or paused later. A draft, paused, future, or ended campaign is hidden from affiliates and cannot take a new application.
+- Eligibility rules are optional. A campaign can require a minimum order total, a minimum product price, or both. Both must pass. The amounts use the configured currency.
+- Preview shows the affiliate view before anyone can see the campaign.
+- Publish asks for confirmation. The server checks the campaign again before it goes live.
 
-The price of the demo product and the currency come from the API environment. The dashboard does not set the order price.
+A new campaign starts as a draft. Affiliates do not see drafts. After publication, the name, summary, description, and category can still be edited. Commission, dates, terms, and eligibility stay locked. Pausing or resuming does not unlock them.
+
+From a published campaign an admin can pause, resume, end, or archive it. A paused, ended, archived, future, or finished campaign does not take new applications. Ending is final except for archiving. An archived campaign stays as history and is hidden from the affiliate list.
+
+Publishing a campaign does not approve any affiliate. Each affiliate still applies, and an admin still approves that application before a link exists.
+
+The price of the demo product and the currency come from the API environment. The dashboard does not set the order price. Checkout uses that server price. If a rule fails, the order is still recorded and no commission is created. A commission that was already created keeps its original rate and amount.
 
 ### Review an application
 
@@ -119,7 +127,7 @@ The admin can also approve or reject commissions and run a simulated payout, usi
 
 The customer opens `/r/[code]` from an approved campaign link.
 
-The page shows the product, the server price, the referrer, and the campaign name. The customer enters a name and email and places the order. The button stays disabled while the order is saved. The confirmation shows the order id, the total, and the pending commission for the referrer.
+The page shows the product, the server price, the referrer, and the campaign name. The customer enters a name and email and places the order. The button stays disabled while the order is saved. The confirmation shows the order id, the total, and the pending commission for the referrer. If the order does not meet the campaign rules, the confirmation says no commission was created.
 
 The code in the link is the campaign code. It identifies both the affiliate and the campaign. Changing it to another person's code does not let the customer choose a different pair. An unknown code, a personal account code, or a closed campaign does not complete checkout.
 
@@ -140,7 +148,8 @@ These are in the application now.
 - Affiliate registration and sign-in on the mobile app, with the session stored on the device.
 - Staff sign-in on the dashboard. Affiliate accounts are turned away.
 - Admin bootstrap from environment variables, and admin-only user creation. The new password is shown once.
-- Campaigns with a percentage or fixed commission, dates, eligibility, and terms. An admin can activate or pause a campaign.
+- Campaigns start as drafts. An admin previews and publishes them, then can pause, resume, end, or archive them. After publication, only the name, summary, description, and category can change.
+- Optional eligibility rules for a minimum order total and a minimum product price. Both rules must pass. A failed rule keeps the order and does not create a commission.
 - Affiliate discovery of open campaigns, application with an optional message, and a pending, approved, or rejected status.
 - One pending or approved application per affiliate and campaign. A rejected affiliate can apply again while the campaign is open.
 - One campaign referral link after approval. The same link is returned on later copies.
@@ -155,6 +164,21 @@ These are in the application now.
 - Input length and format checks on the clients, and sanitization on the API.
 
 Not in Version 1: a personal share link, real payment collection, pixel tracking, server-to-server postbacks, a creative library, fraud scoring, support tickets, and commission disputes.
+
+### Where campaign rules live
+
+The API owns the campaign lifecycle and the eligibility rules. The dashboard asks the API which rules exist and which fields can be edited. It does not keep a second copy of that list.
+
+- Editable-field rules decide which fields a status allows.
+- The rule catalog names the two Version 1 checks, their labels, and the greater-than-or-equal operator.
+- Validation rejects an unknown rule, a bad operator, or a bad amount before the campaign is saved.
+- Evaluation runs at checkout against the server price. The customer cannot send a different total.
+
+The demo store has one product. Today the order total and the product price are the same server amount, but they are checked separately so they can differ later.
+
+### Future rule storage
+
+A later version could move the rule definitions to a private versioned object store such as Amazon S3. A new file would be validated before it is used, cached in the API, and rolled back to the previous version if it is bad. The API would still enforce every decision. That store is not built, and Version 1 does not include an AWS dependency. Version 1 reads the rules from the application code.
 
 ## Future scope
 

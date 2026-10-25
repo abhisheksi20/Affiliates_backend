@@ -4,6 +4,7 @@ import { Referral } from "../models/Referral.js";
 import { Commission } from "../models/Commission.js";
 import { ValidationError } from "../errors/AppError.js";
 import { calculateCommissionMinor } from "../utils/money.js";
+import { evaluateEligibility } from "../modules/campaigns/rules/campaign-rule-evaluation.js";
 import { resolvePromotionCode } from "./campaigns.js";
 
 export async function createConversion({
@@ -40,8 +41,18 @@ export async function createConversion({
     );
   }
 
-  const priced = priceCommission(orderAmountMinor, campaign);
-  if (priced.amountMinor < 1) {
+  const trustedOrderAmount =
+    source === "DEMO_CHECKOUT" ? config.demoProductPriceMinor : orderAmountMinor;
+  const trustedProductPrice =
+    source === "DEMO_CHECKOUT" ? config.demoProductPriceMinor : orderAmountMinor;
+  const eligibility = evaluateEligibility(campaign?.eligibilityRules, {
+    orderAmountMinor: trustedOrderAmount,
+    productPriceMinor: trustedProductPrice,
+  });
+  const priced = eligibility.eligible
+    ? priceCommission(trustedOrderAmount, campaign)
+    : null;
+  if (eligibility.eligible && priced.amountMinor < 1) {
     throw new ValidationError(
       "The order amount is too small to earn a commission",
     );
@@ -52,8 +63,10 @@ export async function createConversion({
     referral = await Referral.create({
       affiliateId: affiliate._id,
       externalOrderId,
-      orderAmountMinor,
+      orderAmountMinor: trustedOrderAmount,
       currency: config.currency,
+      eligible: eligibility.eligible,
+      ineligibilityReasons: eligibility.failures,
       customerEmail: normalizedEmail,
       customerName,
       source,
@@ -71,19 +84,27 @@ export async function createConversion({
     throw error;
   }
 
-  const commission = await Commission.create({
-    referralId: referral._id,
-    affiliateId: affiliate._id,
-    orderAmountMinor,
-    rateBps: priced.rateBps,
-    amountMinor: priced.amountMinor,
-    commissionType: priced.commissionType,
-    campaignId: campaign?._id || null,
-    currency: config.currency,
-    status: "PENDING",
-  });
+  const commission = eligibility.eligible
+    ? await Commission.create({
+        referralId: referral._id,
+        affiliateId: affiliate._id,
+        orderAmountMinor: trustedOrderAmount,
+        rateBps: priced.rateBps,
+        amountMinor: priced.amountMinor,
+        commissionType: priced.commissionType,
+        campaignId: campaign?._id || null,
+        currency: config.currency,
+        status: "PENDING",
+      })
+    : null;
 
-  return { referral, commission, affiliate, created: true };
+  return {
+    referral,
+    commission,
+    affiliate,
+    eligible: eligibility.eligible,
+    created: true,
+  };
 }
 
 function priceCommission(orderAmountMinor, campaign) {
@@ -122,5 +143,10 @@ async function findByIdempotencyKey(idempotencyKey) {
     "userId",
     "email name",
   );
-  return { referral, commission, affiliate };
+  return {
+    referral,
+    commission,
+    affiliate,
+    eligible: referral.eligible !== false,
+  };
 }

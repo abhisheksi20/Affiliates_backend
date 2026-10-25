@@ -67,9 +67,10 @@ router.post(
         referral: presentReferral(await hydrateReferral(result.referral.id), {
           includeCustomer: true,
         }),
-        commission: presentCommission(
-          await hydrateCommission(result.commission.id),
-        ),
+        commission: result.commission
+          ? presentCommission(await hydrateCommission(result.commission.id))
+          : null,
+        eligible: result.eligible !== false,
       },
     });
   }),

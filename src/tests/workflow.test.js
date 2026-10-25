@@ -391,6 +391,11 @@ async function campaignCode(affiliate) {
       startsAt: new Date(Date.now() - 60_000).toISOString(),
     });
   expect(campaign.status).toBe(201);
+  const published = await request(app)
+    .post(`/api/v1/campaigns/${campaign.body.data.id}/publish`)
+    .set("Authorization", `Bearer ${admin}`)
+    .send({});
+  expect(published.status).toBe(200);
   const application = await request(app)
     .post(`/api/v1/campaigns/${campaign.body.data.id}/applications`)
     .set("Authorization", `Bearer ${affiliate.accessToken}`)

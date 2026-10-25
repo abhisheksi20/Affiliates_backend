@@ -36,7 +36,7 @@ describe("campaign applications", () => {
     const affiliate = await registerAffiliate("affiliate-campaigns@example.com");
     const open = await createCampaign(admin, { name: "Open plan" });
     await createCampaign(admin, { name: "Draft plan", status: "DRAFT" });
-    await createCampaign(admin, { name: "Paused plan", status: "INACTIVE" });
+    await createCampaign(admin, { name: "Paused plan", status: "PAUSED" });
     await createCampaign(admin, {
       name: "Future plan",
       startsAt: new Date(Date.now() + 86_400_000).toISOString(),
@@ -233,7 +233,7 @@ describe("campaign applications", () => {
     const affiliate = await registerAffiliate("closed-affiliate@example.com");
     const campaign = await createCampaign(admin, {
       name: "Closed plan",
-      status: "INACTIVE",
+      status: "PAUSED",
     });
     const response = await request(app)
       .post(`/api/v1/campaigns/${campaign.body.data.id}/applications`)
@@ -244,6 +244,105 @@ describe("campaign applications", () => {
       .get(`/api/v1/campaigns/${campaign.body.data.id}`)
       .set("Authorization", `Bearer ${affiliate.accessToken}`);
     expect(hidden.status).toBe(404);
+  });
+
+  it("keeps commercial terms locked after publication", async () => {
+    const admin = await staffToken("ADMIN", "admin-lock@example.com");
+    const campaign = await createCampaign(admin, { name: "Locked plan" });
+    const changed = await request(app)
+      .patch(`/api/v1/campaigns/${campaign.body.data.id}`)
+      .set("Authorization", `Bearer ${admin}`)
+      .send({ rateBps: 1500 });
+    expect(changed.status).toBe(400);
+    const renamed = await request(app)
+      .patch(`/api/v1/campaigns/${campaign.body.data.id}`)
+      .set("Authorization", `Bearer ${admin}`)
+      .send({ name: "Locked plan renamed" });
+    expect(renamed.status).toBe(200);
+    expect(renamed.body.data.rateBps).toBe(2000);
+    const paused = await request(app)
+      .post(`/api/v1/campaigns/${campaign.body.data.id}/pause`)
+      .set("Authorization", `Bearer ${admin}`)
+      .send({});
+    expect(paused.status).toBe(200);
+    const stillLocked = await request(app)
+      .patch(`/api/v1/campaigns/${campaign.body.data.id}`)
+      .set("Authorization", `Bearer ${admin}`)
+      .send({ terms: "Changed terms" });
+    expect(stillLocked.status).toBe(400);
+    const ended = await request(app)
+      .post(`/api/v1/campaigns/${campaign.body.data.id}/end`)
+      .set("Authorization", `Bearer ${admin}`)
+      .send({});
+    expect(ended.status).toBe(200);
+    const back = await request(app)
+      .post(`/api/v1/campaigns/${campaign.body.data.id}/resume`)
+      .set("Authorization", `Bearer ${admin}`)
+      .send({});
+    expect(back.status).toBe(409);
+  });
+
+  it("rejects an unknown eligibility rule and explains the supported rules", async () => {
+    const admin = await staffToken("ADMIN", "admin-rules@example.com");
+    const metadata = await request(app)
+      .get("/api/v1/campaigns/form-metadata")
+      .set("Authorization", `Bearer ${admin}`);
+    expect(metadata.status).toBe(200);
+    expect(metadata.body.data.rules.map((rule) => rule.type)).toEqual([
+      "MIN_ORDER_AMOUNT",
+      "MIN_PRODUCT_PRICE",
+    ]);
+    const rejected = await request(app)
+      .post("/api/v1/campaigns")
+      .set("Authorization", `Bearer ${admin}`)
+      .send(
+        campaignBody({
+          eligibilityRules: [
+            { type: "MIN_FOLLOWERS", operator: "GTE", valueMinor: 1 },
+          ],
+        }),
+      );
+    expect(rejected.status).toBe(400);
+  });
+
+  it("records an ineligible order without a commission and pays the boundary", async () => {
+    const admin = await staffToken("ADMIN", "admin-eligible@example.com");
+    const affiliate = await registerAffiliate("eligible-affiliate@example.com");
+    const tooHigh = await createCampaign(admin, {
+      name: "High minimum",
+      eligibilityRules: [
+        { type: "MIN_ORDER_AMOUNT", operator: "GTE", valueMinor: 100001 },
+      ],
+    });
+    const highLink = await approvedLink(admin, affiliate, tooHigh.body.data.id);
+    const missed = await request(app).post("/api/v1/demo/orders").send({
+      referralCode: highLink,
+      customerName: "Buyer",
+      customerEmail: "buyer-missed@example.com",
+      idempotencyKey: crypto.randomUUID(),
+    });
+    expect(missed.status).toBe(201);
+    expect(missed.body.data.eligible).toBe(false);
+    expect(missed.body.data.commission).toBeNull();
+    expect(missed.body.data.referral.eligible).toBe(false);
+
+    const exact = await createCampaign(admin, {
+      name: "Exact minimum",
+      eligibilityRules: [
+        { type: "MIN_ORDER_AMOUNT", operator: "GTE", valueMinor: 100000 },
+        { type: "MIN_PRODUCT_PRICE", operator: "GTE", valueMinor: 100000 },
+      ],
+    });
+    const exactLink = await approvedLink(admin, affiliate, exact.body.data.id);
+    const paid = await request(app).post("/api/v1/demo/orders").send({
+      referralCode: exactLink,
+      customerName: "Buyer",
+      customerEmail: "buyer-exact@example.com",
+      idempotencyKey: crypto.randomUUID(),
+    });
+    expect(paid.status).toBe(201);
+    expect(paid.body.data.eligible).toBe(true);
+    expect(paid.body.data.commission.amountMinor).toBe(20000);
   });
 });
 
@@ -263,11 +362,46 @@ function campaignBody(overrides) {
   };
 }
 
-function createCampaign(token, overrides) {
-  return request(app)
+async function createCampaign(token, overrides = {}) {
+  const { status, ...rest } = overrides;
+  const created = await request(app)
     .post("/api/v1/campaigns")
     .set("Authorization", `Bearer ${token}`)
-    .send(campaignBody(overrides));
+    .send(campaignBody(rest));
+  if (created.status !== 201 || status === "DRAFT") {
+    return created;
+  }
+  const published = await request(app)
+    .post(`/api/v1/campaigns/${created.body.data.id}/publish`)
+    .set("Authorization", `Bearer ${token}`)
+    .send({});
+  if (published.status !== 200 || status !== "PAUSED") {
+    return published;
+  }
+  return request(app)
+    .post(`/api/v1/campaigns/${published.body.data.id}/pause`)
+    .set("Authorization", `Bearer ${token}`)
+    .send({});
+}
+
+async function approvedLink(admin, affiliate, campaignId) {
+  const application = await request(app)
+    .post(`/api/v1/campaigns/${campaignId}/applications`)
+    .set("Authorization", `Bearer ${affiliate.accessToken}`)
+    .send({});
+  expect(application.status).toBe(201);
+  const approved = await request(app)
+    .post(`/api/v1/campaign-applications/${application.body.data.id}/approve`)
+    .set("Authorization", `Bearer ${admin}`)
+    .send({});
+  expect(approved.status).toBe(200);
+  const link = await request(app)
+    .get(
+      `/api/v1/me/campaign-applications/${application.body.data.id}/referral-link`,
+    )
+    .set("Authorization", `Bearer ${affiliate.accessToken}`);
+  expect(link.status).toBe(200);
+  return link.body.data.code;
 }
 
 async function registerAffiliate(email) {

@@ -13,12 +13,19 @@ import {
 } from "../../validators/common.js";
 import { buildPagination } from "../../utils/pagination.js";
 import {
+  CAMPAIGN_STATUSES,
+  COMMERCIAL_FIELDS,
+  DESCRIPTIVE_FIELDS,
+} from "./rules/campaign-editable-fields.js";
+import { ELIGIBILITY_RULES } from "./rules/campaign-eligibility-rules.js";
+import {
   createCampaign,
   getCampaign,
   listCampaignsForAdmin,
   listCampaignsForAffiliate,
-  setCampaignStatus,
   submitApplication,
+  transitionCampaign,
+  updateCampaign,
 } from "../../services/campaigns.js";
 import { presentCampaign } from "../../utils/presenters.js";
 
@@ -30,22 +37,33 @@ const timestamp = z
   .datetime({ offset: true })
   .transform((value) => new Date(value));
 
+const ruleSchema = z
+  .object({
+    type: z.enum(["MIN_ORDER_AMOUNT", "MIN_PRODUCT_PRICE"]),
+    operator: z.enum(["GTE"]),
+    valueMinor: z.number().int().min(1),
+    enabled: z.boolean().optional(),
+  })
+  .strict();
+
+const campaignFields = {
+  name: textSchema(2, 80),
+  summary: optionalTextSchema(160),
+  description: optionalTextSchema(2000),
+  category: optionalTextSchema(40),
+  commissionType: z.enum(["PERCENTAGE", "FIXED"]),
+  rateBps: z.number().int().min(1).max(10000).optional(),
+  amountMinor: z.number().int().min(1).optional(),
+  startsAt: timestamp,
+  endsAt: timestamp.nullable().optional(),
+  terms: optionalTextSchema(2000),
+  eligibility: optionalTextSchema(500),
+  eligibilityRules: z.array(ruleSchema).max(2).optional(),
+};
+
 const createSchema = z.object({
   body: z
-    .object({
-      name: textSchema(2, 80),
-      summary: optionalTextSchema(160),
-      description: optionalTextSchema(2000),
-      category: optionalTextSchema(40),
-      commissionType: z.enum(["PERCENTAGE", "FIXED"]),
-      rateBps: z.number().int().min(1).max(10000).optional(),
-      amountMinor: z.number().int().min(1).optional(),
-      startsAt: timestamp,
-      endsAt: timestamp.optional(),
-      status: z.enum(["DRAFT", "ACTIVE", "INACTIVE"]).optional(),
-      terms: optionalTextSchema(2000),
-      eligibility: optionalTextSchema(500),
-    })
+    .object(campaignFields)
     .strict()
     .superRefine((value, context) => {
       if (value.commissionType === "PERCENTAGE" && value.rateBps == null) {
@@ -75,6 +93,29 @@ const createSchema = z.object({
 });
 
 router.get(
+  "/form-metadata",
+  authorize("ADMIN"),
+  validate(
+    z.object({
+      body: z.object({}).strict(),
+      params: z.object({}).strict(),
+      query: z.object({}).strict(),
+    }),
+  ),
+  asyncHandler(async (_req, res) => {
+    sendSuccess(res, {
+      message: "Campaign form metadata",
+      data: {
+        statuses: CAMPAIGN_STATUSES,
+        descriptiveFields: DESCRIPTIVE_FIELDS,
+        commercialFields: COMMERCIAL_FIELDS,
+        rules: ELIGIBILITY_RULES,
+      },
+    });
+  }),
+);
+
+router.get(
   "/",
   authorize("AFFILIATE", "ADMIN"),
   validate(
@@ -82,7 +123,7 @@ router.get(
       body: z.object({}).strict(),
       params: z.object({}).strict(),
       query: paginationSchema.extend({
-        status: z.enum(["DRAFT", "ACTIVE", "INACTIVE"]).optional(),
+        status: z.enum(CAMPAIGN_STATUSES).optional(),
       }),
     }),
   ),
@@ -138,7 +179,20 @@ router.patch(
   validate(
     z.object({
       body: z
-        .object({ status: z.enum(["DRAFT", "ACTIVE", "INACTIVE"]) })
+        .object({
+          name: campaignFields.name.optional(),
+          summary: campaignFields.summary,
+          description: campaignFields.description,
+          category: campaignFields.category,
+          commissionType: campaignFields.commissionType.optional(),
+          rateBps: campaignFields.rateBps,
+          amountMinor: campaignFields.amountMinor,
+          startsAt: campaignFields.startsAt.optional(),
+          endsAt: campaignFields.endsAt,
+          terms: campaignFields.terms,
+          eligibility: campaignFields.eligibility,
+          eligibilityRules: campaignFields.eligibilityRules,
+        })
         .strict(),
       query: z.object({}).strict(),
       params: z.object({ id: objectIdSchema }),
@@ -147,13 +201,30 @@ router.patch(
   asyncHandler(async (req, res) => {
     sendSuccess(res, {
       message: "Campaign updated",
-      data: await setCampaignStatus(
-        req.validated.params.id,
-        req.validated.body.status,
-      ),
+      data: await updateCampaign(req.validated.params.id, req.validated.body),
     });
   }),
 );
+
+for (const [path, status, message] of [
+  ["publish", "PUBLISHED", "Campaign published"],
+  ["pause", "PAUSED", "Campaign paused"],
+  ["resume", "PUBLISHED", "Campaign resumed"],
+  ["end", "ENDED", "Campaign ended"],
+  ["archive", "ARCHIVED", "Campaign archived"],
+]) {
+  router.post(
+    `/:id/${path}`,
+    authorize("ADMIN"),
+    validate(idOnly()),
+    asyncHandler(async (req, res) => {
+      sendSuccess(res, {
+        message,
+        data: await transitionCampaign(req.validated.params.id, status),
+      });
+    }),
+  );
+}
 
 router.post(
   "/:id/applications",
@@ -178,5 +249,13 @@ router.post(
     });
   }),
 );
+
+function idOnly() {
+  return z.object({
+    body: z.object({}).strict(),
+    query: z.object({}).strict(),
+    params: z.object({ id: objectIdSchema }),
+  });
+}
 
 export const campaignRoutes = router;

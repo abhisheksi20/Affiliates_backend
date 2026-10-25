@@ -1,5 +1,7 @@
 import { config } from "../config/env.js";
 import { campaignIsOpen } from "./campaignRules.js";
+import { describeRule } from "../modules/campaigns/rules/campaign-eligibility-rules.js";
+import { editableFieldsFor } from "../modules/campaigns/rules/campaign-editable-fields.js";
 import { maskDestination } from "./money.js";
 
 export function presentUser(user) {
@@ -37,6 +39,7 @@ export function presentReferral(referral, { includeCustomer = false } = {}) {
     customerName: includeCustomer ? referral.customerName : undefined,
     customerEmail: includeCustomer ? referral.customerEmail : undefined,
     source: referral.source,
+    eligible: referral.eligible !== false,
     campaignId: referral.campaignId ? String(referral.campaignId) : null,
     affiliate: affiliate
       ? {
@@ -123,6 +126,14 @@ export function presentCampaign(campaign) {
     status: campaign.status,
     terms: campaign.terms || "",
     eligibility: campaign.eligibility || "",
+    eligibilityRules: (campaign.eligibilityRules || []).map((rule) => ({
+      type: rule.type,
+      operator: rule.operator,
+      valueMinor: rule.valueMinor,
+      enabled: rule.enabled !== false,
+      summary: describeRule(rule, campaign.currency, config.minorUnitDigits),
+    })),
+    editableFields: editableFieldsFor(campaign.status),
     open: campaignIsOpen(campaign),
     createdAt: campaign.createdAt,
   };

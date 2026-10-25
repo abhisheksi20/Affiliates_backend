@@ -7,6 +7,7 @@ import {
   createCampaign,
   getReferralLink,
   submitApplication,
+  transitionCampaign,
 } from "../services/campaigns.js";
 import { decideCommission } from "../services/commissions.js";
 import { processPayout } from "../services/payouts.js";
@@ -75,10 +76,10 @@ async function ensureCampaignCode(admin, affiliateUser, affiliate) {
       commissionType: "PERCENTAGE",
       rateBps: config.commissionRateBps,
       startsAt: new Date(Date.now() - 60_000),
-      status: "ACTIVE",
     },
     admin.id,
   );
+  await transitionCampaign(campaign.id, "PUBLISHED");
   const application = await submitApplication({
     campaignId: campaign.id,
     userId: affiliateUser.id,

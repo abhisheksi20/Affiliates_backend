@@ -42,6 +42,8 @@ const referralSchema = new mongoose.Schema(
       default: null,
       index: true,
     },
+    eligible: { type: Boolean, default: true },
+    ineligibilityReasons: { type: [String], default: [] },
   },
   { timestamps: true },
 );
